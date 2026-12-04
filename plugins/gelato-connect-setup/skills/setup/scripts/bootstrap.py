@@ -264,8 +264,12 @@ def prepare_files(market):
             continue
         say('- %s: skills in %s' % (name, os.path.join(pkg, 'skills')))
         setup = os.path.join(pkg, 'hooks', 'setup.py')
-        if os.path.isfile(os.path.join(pkg, 'bin', 'gelato')):
-            say('  run commands with %s' % (os.path.join(pkg, 'bin', 'gelato.ps1') if WINDOWS else os.path.join(pkg, 'bin', 'gelato')))
+        launchers = sorted(f for f in os.listdir(os.path.join(pkg, 'bin')) if not f.endswith('.ps1')) \
+            if os.path.isdir(os.path.join(pkg, 'bin')) else []
+        if launchers:  # the package's own launcher (bin/gelato, bin/products): it sets itself up
+            exe = os.path.join(pkg, 'bin', launchers[0])
+            say('  run commands with %s' % ('powershell -NoProfile -ExecutionPolicy Bypass -File "%s.ps1"' % exe
+                                            if WINDOWS else '"%s"' % exe))
         elif os.path.isfile(setup):
             p = subprocess.run([sys.executable, '-I', setup], capture_output=True, text=True, encoding='utf-8', errors='replace')
             try:

@@ -39,8 +39,13 @@ try {
   # --- 1. Gelato's own Python ---
   $py = Join-Path $root 'runtime\python\python.exe'
   $want = "$PYV+$PBS $triple"
-  $have = if (Test-Path (Join-Path $root 'runtime\VERSION')) { (Get-Content (Join-Path $root 'runtime\VERSION') -Raw).Trim() } else { '' }
-  if ((Test-Path $py) -and $have -eq $want) {
+  # Keep a Python at least as new as the pinned one: the plugins' launchers may have put a newer one there.
+  $current = $false
+  if (Test-Path $py) {
+    & $py -I -c "import sys; sys.exit(0 if sys.version_info[:3] >= ($($PYV.Replace('.', ','))) else 1)" 2>$null
+    $current = ($LASTEXITCODE -eq 0)
+  }
+  if ($current) {
     Write-Host "python: up to date ($PYV)"
   } else {
     Write-Host "downloading Python $PYV for the Gelato skills (about 20 MB)..."
@@ -55,7 +60,10 @@ try {
     Set-Content -LiteralPath (Join-Path $rt 'VERSION') -Value $want -Encoding ASCII
     $cur = Join-Path $root 'runtime'; $old = Join-Path $root 'runtime.old'
     if (Test-Path $old) { Remove-Item -Recurse -Force $old }
-    if (Test-Path $cur) { Move-Item $cur $old }
+    if (Test-Path $cur) {
+      try { Move-Item $cur $old -ErrorAction Stop }
+      catch { Fail 'the current Gelato Python is in use: close running Gelato commands (or restart the app) and run this again' }
+    }
     Move-Item $rt $cur
     if (Test-Path $old) { Remove-Item -Recurse -Force $old -ErrorAction SilentlyContinue }
     Write-Host "python: installed $PYV in $cur"

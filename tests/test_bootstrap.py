@@ -79,13 +79,14 @@ class PrepareFilesTests(unittest.TestCase):
             os.makedirs(os.path.join(pkg, 'bin'))
             with open(os.path.join(pkg, '.claude-plugin', 'plugin.json'), 'w') as f:
                 json.dump({'name': 'gelato-connect-apis'}, f)
-            for launcher in ('gelato', 'gelato.ps1'):
+            for launcher in ('products', 'products.ps1'):
                 open(os.path.join(pkg, 'bin', launcher), 'w').close()
             with mock.patch('sys.stdout', io.StringIO()) as out:
                 bootstrap.prepare_files(market)
         text = out.getvalue()
         self.assertIn('- gelato-connect-apis: skills in %s' % os.path.join(pkg, 'skills'), text)
         self.assertIn('run commands with ', text)
+        self.assertIn('products', text.split('run commands with ')[1])
 
 
 class RuntimeHooksTests(unittest.TestCase):

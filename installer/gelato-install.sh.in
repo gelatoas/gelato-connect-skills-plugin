@@ -49,7 +49,8 @@ fetch() { curl -fsSL --proto '=https' --proto-redir '=https' --max-time 600 -o "
 # --- 1. Gelato's own Python ---
 py="$root/runtime/python/bin/python3"
 want="$PYV+$PBS $triple"
-if [ -x "$py" ] && [ "$(cat "$root/runtime/VERSION" 2>/dev/null)" = "$want" ]; then
+# Keep a Python at least as new as the pinned one: the plugins' launchers may have put a newer one there.
+if [ -x "$py" ] && "$py" -I -c "import sys; sys.exit(0 if sys.version_info[:3] >= ($(echo "$PYV" | tr . ,)) else 1)" 2>/dev/null; then
   say "python: up to date ($PYV)"
 else
   say "downloading Python $PYV for the Gelato skills (about 20 MB)..."
