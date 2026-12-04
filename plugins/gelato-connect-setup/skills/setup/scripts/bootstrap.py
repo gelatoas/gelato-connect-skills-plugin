@@ -111,8 +111,14 @@ def claude_from_parents():
             if not out:
                 return None
             ppid, comm = out.split(None, 1)
-            if os.path.basename(comm) == 'claude' and os.path.isabs(comm):
-                return comm
+            exe = comm
+            if not os.path.isabs(exe):  # Linux ps prints the name only; /proc has the full path
+                try:
+                    exe = os.readlink('/proc/%s/exe' % pid)
+                except OSError:
+                    exe = ''
+            if os.path.basename(exe) == 'claude' and os.path.isabs(exe):
+                return exe
             pid = int(ppid)
     except Exception:  # never let the lookup itself stop the install
         return None

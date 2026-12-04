@@ -28,13 +28,13 @@ In Codex (use the folder that contains this `SKILL.md`):
 GELATO_CONNECT_TARGETS=codex bash "<folder of this SKILL.md>/scripts/setup.sh"
 ```
 
-On native Windows (no WSL), run the Python entry point instead; it needs no bash, curl or unzip. Pass the assistant as an argument (works in PowerShell and Git Bash alike). Use Gelato's own Python when it is there (`%USERPROFILE%\.gelato-connect-skills\runtime\python\python.exe`, put there by the Gelato installer); otherwise `py -3`. In Claude Code:
+On native Windows (no WSL), run the Python entry point instead; it needs no bash, curl or unzip. Pass the assistant as an argument (works in PowerShell and Git Bash alike). It uses Gelato's own Python when the Gelato installer put it there, otherwise `py -3`. In Claude Code:
 
 ```powershell
-& "$env:USERPROFILE\.gelato-connect-skills\runtime\python\python.exe" -I "${CLAUDE_SKILL_DIR}\scripts\setup.py" --targets claude
+$py = "$env:USERPROFILE\.gelato-connect-skills\runtime\python\python.exe"; if (Test-Path $py) { & $py -I "${CLAUDE_SKILL_DIR}\scripts\setup.py" --targets claude } else { py -3 -I "${CLAUDE_SKILL_DIR}\scripts\setup.py" --targets claude }
 ```
 
-In Codex: `py -3 -I "<folder of this SKILL.md>\scripts\setup.py" --targets codex`.
+In Codex, the same with `"<folder of this SKILL.md>\scripts\setup.py"` and `--targets codex`.
 
 If `py` is not found, try `python` instead of `py -3`. If neither is Python 3.9 or newer, tell the user, and only after they agree install it with `winget install -e --id Python.Python.3.12`, then open a new terminal and run setup.
 

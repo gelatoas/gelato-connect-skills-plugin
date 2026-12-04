@@ -71,6 +71,16 @@ class FindClaudeTests(unittest.TestCase):
             self.assertEqual(bootstrap.find_claude(), f.name)
 
 
+class LinuxParentLookupTests(unittest.TestCase):
+    def test_should_read_the_full_path_from_proc_when_ps_prints_a_name(self):
+        ps = mock.Mock(stdout='1 claude\n')
+        with mock.patch.object(bootstrap, 'WINDOWS', False), mock.patch('os.getppid', return_value=4242), \
+                mock.patch.object(bootstrap.subprocess, 'run', return_value=ps), \
+                mock.patch('os.readlink', return_value='/home/u/.local/share/claude/versions/2.1/claude') as link:
+            self.assertEqual(bootstrap.claude_from_parents(), '/home/u/.local/share/claude/versions/2.1/claude')
+        link.assert_called_with('/proc/4242/exe')
+
+
 class PrepareFilesTests(unittest.TestCase):
     def test_should_print_each_package_folder_and_its_command(self):
         with tempfile.TemporaryDirectory() as market:
@@ -127,6 +137,9 @@ class InstallerBuildTests(unittest.TestCase):
                 names = zipfile.ZipFile(io.BytesIO(data)).namelist()
                 self.assertIn('gelato-connect-setup/skills/setup/scripts/bootstrap.py', names)
                 self.assertFalse([n for n in names if '__pycache__' in n or n.endswith('.pyc')])
+                modes = {i.filename: i.external_attr >> 16 for i in zipfile.ZipFile(io.BytesIO(data)).infolist()}
+                self.assertEqual(modes['gelato-connect-setup/skills/setup/scripts/install.sh'], 0o100755)
+                self.assertEqual(modes['gelato-connect-setup/skills/setup/scripts/bootstrap.py'], 0o100644)
 
     @unittest.skipIf(os.name == 'nt', 'needs bash')
     def test_shell_installer_parses(self):

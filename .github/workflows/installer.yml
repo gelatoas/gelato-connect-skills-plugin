@@ -6,6 +6,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 # Builds the one-file installers and runs each on a clean runner: no Git, no Python from PATH.
 # The sign-in is skipped (GELATO_SETUP_SKIP_SIGNIN=1) and the target is "files" (no Claude Code or
 # Codex on the runner), so this proves the Python download and checksum, the embedded plugin and

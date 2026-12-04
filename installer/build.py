@@ -37,7 +37,9 @@ def plugin_zip():
                     continue
                 path = os.path.join(base, f)
                 info = zipfile.ZipInfo(rel + '/' + f, (1980, 1, 1, 0, 0, 0))
-                info.external_attr = (0o100755 if os.access(path, os.X_OK) else 0o100644) << 16
+                # By name, not by the build host's file modes: Windows reports every file as executable,
+                # so the same commit must give the same ZIP and checksum on every host.
+                info.external_attr = (0o100755 if f.endswith('.sh') else 0o100644) << 16
                 info.compress_type = zipfile.ZIP_DEFLATED
                 with open(path, 'rb') as fh:
                     z.writestr(info, fh.read())
