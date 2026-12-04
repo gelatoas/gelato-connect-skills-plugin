@@ -5,6 +5,11 @@ set -euo pipefail
 
 dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
+# Gelato's own Python, put there by the Git-free installer (bootstrap.py), comes first,
+# so this script, install.sh and the background updater never need a Python on the computer.
+rt="${GELATO_CONNECT_HOME:-$HOME/.gelato-connect-skills}/runtime/python/bin"
+if [ -x "$rt/python3" ]; then export PATH="$rt:$PATH"; fi
+
 # Same check as install.sh: a python.org build on macOS has no CA certificates
 # until "Install Certificates.command" is run.
 verifies_https() {

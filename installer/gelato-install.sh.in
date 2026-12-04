@@ -1,0 +1,94 @@
+#!/bin/bash
+# Gelato Connect skills installer for macOS and Linux.
+# Needs no Git, no Python and no administrator rights. It:
+#   1. downloads Gelato's own Python (python-build-standalone 3.12, pinned, checksum checked)
+#      into ~/.gelato-connect-skills/runtime, used only by the Gelato skills;
+#   2. unpacks the Gelato Connect setup plugin it carries (checksum checked) into a local folder;
+#   3. hands over to bootstrap.py: Claude Code and/or Codex plugin install, then browser sign-in and skills download.
+# Usage: bash gelato-install.sh [claude|codex]   (default: the assistant running it)
+# Env: GELATO_CONNECT_HOME (default ~/.gelato-connect-skills), GELATO_SETUP_SKIP_SIGNIN=1 (test: no sign-in),
+#      GELATO_SETUP_ZIP=<local zip> (test: use this file instead of downloading).
+set -euo pipefail
+
+say() { echo "$*"; }
+die() { echo "error: $*" >&2; exit 1; }
+
+PBS=20261201
+PYV=3.12.16
+# The setup plugin zip travels inside this script (base64), so there is only one file to download.
+SETUP_B64='@SETUP_B64@'
+SETUP_SHA=@SETUP_SHA@
+
+libc=gnu
+case $(uname -s) in
+  Darwin) os=darwin ;;
+  Linux) os=linux; ls /lib/ld-musl-* >/dev/null 2>&1 && libc=musl ;;
+  *) die "this installer is for macOS and Linux; on Windows use gelato-install.ps1" ;;
+esac
+case $os-$(uname -m)-$libc in
+  darwin-arm64-*) triple=aarch64-apple-darwin; pysha=36a3944fac60849b70a557f7b3ae6bbe71ffd8776a903b836e9517067de83f65 ;;
+  darwin-x86_64-*) triple=x86_64-apple-darwin; pysha=67787e702e1deee0e5b718668371b122ae3df669298890c47a5a1b03874b1607 ;;
+  linux-x86_64-gnu) triple=x86_64-unknown-linux-gnu; pysha=9c494efad4224aa6f6ed2e0083ff26abd2a743c6698451fd99758974b453a617 ;;
+  linux-x86_64-musl) triple=x86_64-unknown-linux-musl; pysha=ad900e9a764790468b375d17864924907ff7d35cfeea9d43369f41cacfeddb2d ;;
+  linux-aarch64-gnu|linux-arm64-gnu) triple=aarch64-unknown-linux-gnu; pysha=75e8448caee1ad84d8ed3b923e7f48046da746b5f944acc9ff0834b5d27d4f67 ;;
+  linux-aarch64-musl|linux-arm64-musl) triple=aarch64-unknown-linux-musl; pysha=c796c6effc4a8dee6bd724b4558fda79515d555799a819a6f586a862c2bc2273 ;;
+  *) die "unsupported system: $(uname -s) $(uname -m)" ;;
+esac
+command -v curl >/dev/null || die "curl is needed; install it and run the command again"
+
+root=${GELATO_CONNECT_HOME:-$HOME/.gelato-connect-skills}
+mkdir -p "$root"
+root=$(cd "$root" && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
+sha_ok() { [ "$(sha256 "$1")" = "$2" ]; }
+fetch() { curl -fsSL --proto '=https' --proto-redir '=https' --max-time 600 -o "$2" "$1" || die "download failed: $3"; }
+
+# --- 1. Gelato's own Python ---
+py="$root/runtime/python/bin/python3"
+want="$PYV+$PBS $triple"
+# Keep a Python at least as new as the pinned one: the plugins' launchers may have put a newer one there.
+if [ -x "$py" ] && "$py" -I -c "import sys; sys.exit(0 if sys.version_info[:3] >= ($(echo "$PYV" | tr . ,)) else 1)" 2>/dev/null; then
+  say "python: up to date ($PYV)"
+else
+  say "downloading Python $PYV for the Gelato skills (about 20 MB)..."
+  fetch "https://github.com/astral-sh/python-build-standalone/releases/download/$PBS/cpython-$PYV%2B$PBS-$triple-install_only_stripped.tar.gz" "$tmp/py.tgz" "Python"
+  sha_ok "$tmp/py.tgz" "$pysha" || die "Python download has the wrong checksum, nothing installed"
+  mkdir "$tmp/rt"
+  tar -xzf "$tmp/py.tgz" -C "$tmp/rt" || die "cannot unpack Python"
+  [ -x "$tmp/rt/python/bin/python3" ] || die "unexpected Python package layout"
+  echo "$want" > "$tmp/rt/VERSION"
+  rm -rf "$root/runtime.old"
+  [ -d "$root/runtime" ] && mv "$root/runtime" "$root/runtime.old"
+  mv "$tmp/rt" "$root/runtime"
+  rm -rf "$root/runtime.old"
+  say "python: installed $PYV in $root/runtime"
+fi
+
+# The skills sign in over HTTPS: stop now if this Python cannot verify certificates.
+"$py" -I -c '
+import socket, ssl, sys
+try:
+    with socket.create_connection(("auth.gelato.com", 443), 10) as s:
+        ssl.create_default_context().wrap_socket(s, server_hostname="auth.gelato.com").close()
+except ssl.SSLCertVerificationError:
+    sys.exit(1)
+except OSError:
+    pass
+' || die "Python cannot verify HTTPS certificates on this computer"
+
+# --- 2. setup plugin ---
+if [ -n "${GELATO_SETUP_ZIP:-}" ]; then
+  cp "$GELATO_SETUP_ZIP" "$tmp/setup.zip"
+else
+  printf '%s' "$SETUP_B64" | base64 -D > "$tmp/setup.zip" 2>/dev/null || printf '%s' "$SETUP_B64" | base64 -d > "$tmp/setup.zip"
+fi
+sha_ok "$tmp/setup.zip" "$SETUP_SHA" || die "setup plugin has the wrong checksum, nothing installed"
+mkdir "$tmp/x"
+"$py" -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$tmp/setup.zip" "$tmp/x" || die "cannot unpack the setup plugin"
+
+# --- 3. Claude Code plugin, sign-in, skills ---
+"$py" -I "$tmp/x/gelato-connect-setup/skills/setup/scripts/bootstrap.py" "$@"
+say "done"

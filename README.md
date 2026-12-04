@@ -33,6 +33,28 @@ plugins installed with the `claude` command.
 
 Then ask your assistant: "Set up the Gelato Connect skills."
 
+## Install without Git or Python
+
+`installer/build.py` builds two one-file installers from this repository:
+`gelato-install.sh` (macOS, Linux) and `gelato-install.ps1` (Windows). Each carries the setup
+plugin (ZIP, checksum checked), downloads Gelato's own pinned Python (python-build-standalone
+3.12, checksum checked) into `~/.gelato-connect-skills/runtime`, then `bootstrap.py`:
+
+- registers the plugin from a local marketplace folder (no Git) with the app it is given:
+  `claude` (Claude Code), `codex` (Codex) or `files` (any other agent: the skills stay on disk,
+  registered nowhere, and the output names each skills folder and the command to run its tools);
+- points the plugins' session-start hooks at that Python with no shell (no Git Bash on Windows);
+- finds Claude Code also where the desktop app keeps it (the running session, the Claude app
+  folders), and lists what it checked if it cannot;
+- runs the sign-in and the skills download as before.
+
+```bash
+python installer/build.py --out dist    # prints each file's SHA-256 for the install prompt
+```
+
+Env for tests: `GELATO_SETUP_SKIP_SIGNIN=1` (no sign-in), `GELATO_SETUP_ZIP=<zip>` (use this plugin
+ZIP instead of the embedded one), `GELATO_CONNECT_HOME` (install folder).
+
 ## What is public here
 
 - The OAuth client id and realm URL

@@ -209,8 +209,11 @@ def targets():
     for t in wanted.replace(',', ' ').split():
         if t == 'claude' and not find('claude'):
             raise Fail("target claude requested but 'claude' is not on PATH")
+        if t == 'files':  # any other agent: skills stay in <root>\\marketplace, registered nowhere
+            out.append(t)
+            continue
         if t not in ('claude', 'codex'):
-            raise Fail("unknown target '%s' (use claude, codex)" % t)
+            raise Fail("unknown target '%s' (use claude, codex, files)" % t)
         out.append(t)
     return out
 
@@ -274,6 +277,15 @@ def install(args):
             shutil.rmtree(os.path.join(root, 'marketplace', n), ignore_errors=True)
             shutil.move(os.path.join(tmp, 'x-' + n, n), os.path.join(root, 'marketplace', n))
             say('unpacked: %s %s' % (n, v))
+        # with Gelato's own Python installed, point the packages' bash
+        # session-start hooks at it (exec form), before Claude Code copies the plugins into its cache.
+        rtpy = os.path.join(root, 'runtime', 'python', 'python.exe' if WINDOWS else os.path.join('bin', 'python3'))
+        if os.path.isfile(rtpy):
+            helper = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'runtime_hooks.py')
+            for n, v in todo:
+                out = run([rtpy, '-I', helper, os.path.join(root, 'marketplace', n)])[1]
+                for line in out.splitlines():
+                    say(line)
         failed = False
         for t in chosen:
             if t == 'claude' and not register_claude(root, [p[0] for p in pkgs], [p[1] for p in pkgs], find('claude')):
@@ -285,7 +297,10 @@ def install(args):
                 register_codex(root, [p[0] for p in pkgs])
         if failed:  # no installed.json, so the next run retries
             return 1
-        if not chosen:
+        if 'files' in chosen:
+            for p in pkgs:
+                say('files: %s skills are in %s' % (p[0], os.path.join(root, 'marketplace', p[0], 'skills')))
+        elif not chosen:
             say('no assistant found (claude, codex); files are in %s' % os.path.join(root, 'marketplace'))
         done.update({n: v for n, v, _, _ in pkgs})
         with open(installed_path + '.tmp', 'w', encoding='utf-8') as f:
@@ -293,7 +308,7 @@ def install(args):
         os.replace(installed_path + '.tmp', installed_path)
         say('python: ' + venv_python(venv))
         say('installed: ' + ''.join('%s %s; ' % (n, v) for n, v, _, _ in pkgs))
-        if todo:
+        if todo and [t for t in chosen if t != 'files']:
             say('restart your assistant to load the new version')
         return 0
     finally:

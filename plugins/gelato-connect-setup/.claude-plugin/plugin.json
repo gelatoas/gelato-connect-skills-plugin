@@ -1,6 +1,8 @@
 {
   "name": "gelato-connect-setup",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "description": "Signs you in to Gelato Connect and installs or updates the Gelato Connect skills.",
-  "author": { "name": "Gelato" }
+  "author": {
+    "name": "Gelato"
+  }
 }
