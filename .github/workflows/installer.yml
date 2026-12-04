@@ -1,0 +1,48 @@
+name: installer
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Builds the one-file installers and runs each on a clean runner: no Git, no Python from PATH.
+# The sign-in is skipped (GELATO_SETUP_SKIP_SIGNIN=1) and the target is "files" (no Claude Code or
+# Codex on the runner), so this proves the Python download and checksum, the embedded plugin and
+# bootstrap.py; the second run proves a rerun reuses the runtime.
+jobs:
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      GELATO_SETUP_SKIP_SIGNIN: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python installer/build.py --out dist
+      - name: Run the installer twice (macOS, Linux)
+        if: runner.os != 'Windows'
+        run: |
+          bash dist/gelato-install.sh files | tee first.log
+          grep -q 'python: installed 3.12.16' first.log
+          grep -q 'files: no app registration' first.log
+          bash dist/gelato-install.sh files | tee second.log
+          grep -q 'python: up to date' second.log
+      - name: Run the installer twice (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $first = powershell -NoProfile -ExecutionPolicy Bypass -File dist\gelato-install.ps1 files
+          $first
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($first -match 'python: installed 3.12.16')) { throw 'Python was not installed' }
+          if (-not ($first -match 'files: no app registration')) { throw 'files target not used' }
+          $second = powershell -NoProfile -ExecutionPolicy Bypass -File dist\gelato-install.ps1 files
+          $second
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not ($second -match 'python: up to date')) { throw 'runtime not reused' }

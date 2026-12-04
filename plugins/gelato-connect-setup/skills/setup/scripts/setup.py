@@ -42,7 +42,7 @@ VERSION = re.compile(r'[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}')
 LINK = re.compile(r'/skills/download/[0-9a-f]{64}')
 DIGEST = re.compile(r'sha256:[0-9a-f]{64}')
 USER_AGENT = 'gelato-connect-setup/0.1'  # auth.gelato.com's Cloudflare answers 403 to urllib's default
-ASSISTANTS = ('claude', 'codex')
+ASSISTANTS = ('claude', 'codex', 'files')  # files: skills on disk only, for any other agent
 FORBIDDEN = '.gelato-connect'  # never touched; the install folder is .gelato-connect-skills
 WINDOWS = os.name == 'nt'  # native Windows: no bash, symlinks, O_NOFOLLOW, dir_fd, SIGALRM or uid
 
@@ -596,7 +596,7 @@ def main(argv=None, signin=sign_in, fetcher=fetch_bundle, run=subprocess.run):
         if argv and len(argv) == 2 and argv[0] == '--targets' and _words(argv[1]):
             os.environ['GELATO_CONNECT_TARGETS'] = argv[1]
         elif argv:
-            raise SetupError('usage: setup.py [--targets claude|codex]')
+            raise SetupError('usage: setup.py [--targets claude|codex|files]')
         home = os.path.expanduser('~')
         root = _folders(home)
         origin = api_origin(os.environ.get('GELATO_CONNECT_SKILLS_HOST'))

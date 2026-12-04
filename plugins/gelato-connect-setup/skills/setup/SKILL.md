@@ -28,10 +28,10 @@ In Codex (use the folder that contains this `SKILL.md`):
 GELATO_CONNECT_TARGETS=codex bash "<folder of this SKILL.md>/scripts/setup.sh"
 ```
 
-On native Windows (no WSL), run the Python entry point instead; it needs no bash, curl or unzip. Pass the assistant as an argument (works in PowerShell and Git Bash alike). In Claude Code:
+On native Windows (no WSL), run the Python entry point instead; it needs no bash, curl or unzip. Pass the assistant as an argument (works in PowerShell and Git Bash alike). Use Gelato's own Python when it is there (`%USERPROFILE%\.gelato-connect-skills\runtime\python\python.exe`, put there by the Gelato installer); otherwise `py -3`. In Claude Code:
 
 ```powershell
-py -3 -I "${CLAUDE_SKILL_DIR}\scripts\setup.py" --targets claude
+& "$env:USERPROFILE\.gelato-connect-skills\runtime\python\python.exe" -I "${CLAUDE_SKILL_DIR}\scripts\setup.py" --targets claude
 ```
 
 In Codex: `py -3 -I "<folder of this SKILL.md>\scripts\setup.py" --targets codex`.

@@ -1,0 +1,83 @@
+# Gelato Connect skills installer for Windows.
+# Needs no Git, no Python and no administrator rights. It:
+#   1. downloads Gelato's own Python (python-build-standalone 3.12, pinned, checksum checked)
+#      into %USERPROFILE%\.gelato-connect-skills\runtime, used only by the Gelato skills;
+#   2. unpacks the Gelato Connect setup plugin it carries (checksum checked) into a local folder;
+#   3. hands over to bootstrap.py: Claude Code and/or Codex plugin install, then browser sign-in and skills download.
+# Usage: gelato-install.ps1 [claude|codex]   (default: the assistant running it)
+# Env: GELATO_CONNECT_HOME, GELATO_SETUP_SKIP_SIGNIN=1 (test: no sign-in), GELATO_SETUP_ZIP=<local zip> (test).
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+$PBS = '20261201'
+$PYV = '3.12.16'
+# The setup plugin zip travels inside this script (base64), so there is only one file to download.
+$SetupB64 = '@SETUP_B64@'
+$SetupSha = '@SETUP_SHA@'
+
+function Fail($msg) { Write-Host "error: $msg"; exit 1 }
+
+if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') {
+  $triple = 'aarch64-pc-windows-msvc'; $pysha = '78595db52b1583c4be3491581ec4116a0973e3ec22a8f216b6675fbac544fdfd'
+} else {
+  $triple = 'x86_64-pc-windows-msvc'; $pysha = '952f83b16f7e8023bac5e1c48dba9e4c1b9a14d63341eb5433c05869093acb97'
+}
+
+$root = if ($env:GELATO_CONNECT_HOME) { $env:GELATO_CONNECT_HOME } else { Join-Path $env:USERPROFILE '.gelato-connect-skills' }
+New-Item -ItemType Directory -Force -Path $root | Out-Null
+$root = (Resolve-Path $root).Path
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ('gelato-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $tmp | Out-Null
+
+function ShaOk($file, $sha) { (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash.ToLower() -eq $sha }
+function Fetch($url, $out, $what) {
+  try { Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $out } catch { Fail "download failed: $what" }
+}
+
+try {
+  # --- 1. Gelato's own Python ---
+  $py = Join-Path $root 'runtime\python\python.exe'
+  $want = "$PYV+$PBS $triple"
+  $have = if (Test-Path (Join-Path $root 'runtime\VERSION')) { (Get-Content (Join-Path $root 'runtime\VERSION') -Raw).Trim() } else { '' }
+  if ((Test-Path $py) -and $have -eq $want) {
+    Write-Host "python: up to date ($PYV)"
+  } else {
+    Write-Host "downloading Python $PYV for the Gelato skills (about 20 MB)..."
+    $tgz = Join-Path $tmp 'py.tgz'
+    Fetch "https://github.com/astral-sh/python-build-standalone/releases/download/$PBS/cpython-$PYV%2B$PBS-$triple-install_only_stripped.tar.gz" $tgz 'Python'
+    if (-not (ShaOk $tgz $pysha)) { Fail 'Python download has the wrong checksum, nothing installed' }
+    $rt = Join-Path $tmp 'rt'
+    New-Item -ItemType Directory -Path $rt | Out-Null
+    # tar.exe ships with Windows 10 (1803) and later
+    & "$env:SystemRoot\System32\tar.exe" -xzf $tgz -C $rt
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path (Join-Path $rt 'python\python.exe'))) { Fail 'cannot unpack Python' }
+    Set-Content -LiteralPath (Join-Path $rt 'VERSION') -Value $want -Encoding ASCII
+    $cur = Join-Path $root 'runtime'; $old = Join-Path $root 'runtime.old'
+    if (Test-Path $old) { Remove-Item -Recurse -Force $old }
+    if (Test-Path $cur) { Move-Item $cur $old }
+    Move-Item $rt $cur
+    if (Test-Path $old) { Remove-Item -Recurse -Force $old -ErrorAction SilentlyContinue }
+    Write-Host "python: installed $PYV in $cur"
+  }
+
+  # The skills sign in over HTTPS: stop now if this Python cannot verify certificates.
+  & $py -I -c "import socket,ssl,sys`ntry:`n    s=socket.create_connection(('auth.gelato.com',443),10); ssl.create_default_context().wrap_socket(s,server_hostname='auth.gelato.com').close()`nexcept ssl.SSLCertVerificationError:`n    sys.exit(1)`nexcept OSError:`n    pass"
+  if ($LASTEXITCODE -ne 0) { Fail 'Python cannot verify HTTPS certificates on this computer' }
+
+  # --- 2. setup plugin ---
+  $zip = Join-Path $tmp 'setup.zip'
+  if ($env:GELATO_SETUP_ZIP) { Copy-Item $env:GELATO_SETUP_ZIP $zip }
+  else { [IO.File]::WriteAllBytes($zip, [Convert]::FromBase64String($SetupB64)) }
+  if (-not (ShaOk $zip $SetupSha)) { Fail 'setup plugin has the wrong checksum, nothing installed' }
+  $x = Join-Path $tmp 'x'
+  & $py -I -c "import sys,zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" $zip $x
+  if ($LASTEXITCODE -ne 0) { Fail 'cannot unpack the setup plugin' }
+
+  # --- 3. Claude Code plugin, sign-in, skills ---
+  & $py -I -X utf8 (Join-Path $x 'gelato-connect-setup\skills\setup\scripts\bootstrap.py') @args
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  Write-Host 'done'
+} finally {
+  Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+}

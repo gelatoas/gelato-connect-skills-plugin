@@ -19,7 +19,7 @@ class InstallTests(EnvCase):
         with open(os.path.join(helpers.SCRIPTS, 'install.sh'), 'rb') as b:
             ours = b.read()
         # Pinned: the copy must only change together with the installer in the skills ZIP download.
-        self.assertEqual(hashlib.sha256(ours).hexdigest(), 'ec6642dad78ca4cb105314676c0c05fd8e7109cb6a157c0faed741d86d898e9a')
+        self.assertEqual(hashlib.sha256(ours).hexdigest(), 'b703cb1684ce7d734ad54c380ea74b49b268afa61d52dd774b1e9a9ecf9a5932')
 
     def installed(self):
         path = os.path.join(self.root, 'installed.json')
@@ -182,6 +182,16 @@ class TargetsTests(EnvCase):
     def test_should_detect_every_assistant_on_path_when_nothing_is_remembered(self):
         self.setup_for(None)
         self.assertEqual((self.registered(), os.path.exists(self.targets)), (['claude', 'codex'], False))
+
+    def test_should_register_nowhere_for_files_and_say_where_the_skills_are(self):
+        os.environ['GELATO_CONNECT_TARGETS'] = 'files'
+        api = fake_api()
+        self.addCleanup(api.close)
+        code, out, err = self.run_main(api)
+        self.assertEqual(code, 0, err)
+        self.assertEqual((self.registered(), self.stored()), ([], 'files'))
+        self.assertIn('files: %s skills are in ' % helpers.APIS, out)
+        self.assertNotIn('restart your assistant', out)
 
     def test_should_ignore_a_corrupt_targets_file(self):
         os.makedirs(self.root, exist_ok=True)

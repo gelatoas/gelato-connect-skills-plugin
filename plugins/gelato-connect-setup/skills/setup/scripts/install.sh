@@ -31,12 +31,14 @@ command -v unzip >/dev/null || die "unzip is required"
 
 # --- targets ---
 targets=()
+files_only=0
 if [ -n "${GELATO_CONNECT_TARGETS:-}" ]; then
   for t in ${GELATO_CONNECT_TARGETS//,/ }; do
     case $t in
       claude) command -v claude >/dev/null || die "target claude requested but 'claude' is not on PATH"; targets+=(claude) ;;
       codex) targets+=(codex) ;;
-      *) die "unknown target '$t' (use claude, codex)" ;;
+      files) files_only=1 ;;  # any other agent: skills stay in $root/marketplace, registered nowhere
+      *) die "unknown target '$t' (use claude, codex, files)" ;;
     esac
   done
 else
@@ -144,6 +146,15 @@ for i in ${todo[@]+"${todo[@]}"}; do
   say "unpacked: $n ${versions[$i]}"
 done
 
+# With Gelato's own Python installed, point the packages' bash session-start hooks at it
+# (exec form, no shell), before Claude Code copies the plugins into its cache.
+rtpy="$root/runtime/python/bin/python3"
+if [ -x "$rtpy" ]; then
+  for i in ${todo[@]+"${todo[@]}"}; do
+    "$rtpy" -I "$(dirname "${BASH_SOURCE[0]}")/runtime_hooks.py" "$root/marketplace/${names[$i]}" | while IFS= read -r l; do say "$l"; done
+  done
+fi
+
 # --- Claude Code: local marketplace "gelato-connect" with relative sources ---
 register_claude() {
   python3 -I - "$root/marketplace" <<'PY'
@@ -218,7 +229,11 @@ for t in ${targets[@]+"${targets[@]}"}; do
 done
 # No installed.json on a failed registration, so the next run retries.
 [ "$failed" -eq 0 ] || exit 1
-[ ${#targets[@]} -gt 0 ] || say "no assistant found (claude, codex); files are in $root/marketplace"
+if [ "$files_only" -eq 1 ]; then
+  for i in "${!names[@]}"; do say "files: ${names[$i]} skills are in $root/marketplace/${names[$i]}/skills"; done
+elif [ ${#targets[@]} -eq 0 ]; then
+  say "no assistant found (claude, codex); files are in $root/marketplace"
+fi
 
 # --- installed.json last ---
 pairs=()
@@ -236,4 +251,4 @@ os.replace(path + ".tmp", path)
 PY
 say "python: $venv/bin/python"
 say "installed: $(for i in "${!names[@]}"; do printf '%s %s; ' "${names[$i]}" "${versions[$i]}"; done)"
-[ ${#todo[@]} -eq 0 ] || say "restart your assistant to load the new version"
+[ ${#todo[@]} -eq 0 ] || [ ${#targets[@]} -eq 0 ] || say "restart your assistant to load the new version"
