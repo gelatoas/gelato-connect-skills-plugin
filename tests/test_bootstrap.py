@@ -82,21 +82,29 @@ class LinuxParentLookupTests(unittest.TestCase):
 
 
 class PrepareFilesTests(unittest.TestCase):
-    def test_should_print_each_package_folder_and_its_command(self):
+    def _files(self, folder, names):
         with tempfile.TemporaryDirectory() as market:
             pkg = os.path.join(market, 'gelato-connect-apis')
             os.makedirs(os.path.join(pkg, '.claude-plugin'))
-            os.makedirs(os.path.join(pkg, 'bin'))
+            os.makedirs(os.path.join(pkg, folder))
             with open(os.path.join(pkg, '.claude-plugin', 'plugin.json'), 'w') as f:
                 json.dump({'name': 'gelato-connect-apis'}, f)
-            for launcher in ('products', 'products.ps1'):
-                open(os.path.join(pkg, 'bin', launcher), 'w').close()
+            for name in names:
+                open(os.path.join(pkg, folder, name), 'w').close()
             with mock.patch('sys.stdout', io.StringIO()) as out:
                 bootstrap.prepare_files(market)
-        text = out.getvalue()
+        return pkg, out.getvalue()
+
+    def test_should_print_each_package_folder_and_its_launcher_in_scripts(self):
+        pkg, text = self._files('scripts', ('gelato', 'gelato.ps1', 'gelato.py'))
         self.assertIn('- gelato-connect-apis: skills in %s' % os.path.join(pkg, 'skills'), text)
-        self.assertIn('run commands with ', text)
-        self.assertIn('products', text.split('run commands with ')[1])
+        command = text.split('run commands with ')[1]
+        self.assertIn(os.path.join(pkg, 'scripts', 'gelato'), command)
+        self.assertNotIn('gelato.py', command)
+
+    def test_should_still_find_the_launcher_of_a_package_released_with_bin(self):
+        pkg, text = self._files('bin', ('products', 'products.ps1'))
+        self.assertIn(os.path.join(pkg, 'bin', 'products'), text.split('run commands with ')[1])
 
 
 class RuntimeHooksTests(unittest.TestCase):

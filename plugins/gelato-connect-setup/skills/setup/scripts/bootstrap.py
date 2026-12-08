@@ -260,6 +260,21 @@ def register_codex(exe, market, version):
     say('codex: plugin %s %s installed' % (NAME, version))
 
 
+def launcher(pkg):
+    """The package's own launcher: a file in scripts/ with no extension and a .ps1 next to it
+    (scripts/gelato, scripts/products). Packages released before the launcher moved out of bin/
+    (a bin/ folder breaks marketplace installs) still have it in bin/."""
+    for folder in ('scripts', 'bin'):
+        path = os.path.join(pkg, folder)
+        if not os.path.isdir(path):
+            continue
+        names = sorted(f for f in os.listdir(path)
+                       if '.' not in f and os.path.isfile(os.path.join(path, f + '.ps1')))
+        if names:
+            return os.path.join(path, names[0])
+    return None
+
+
 def prepare_files(market):
     """For an agent that uses the skills straight from disk: build each package's environment with Gelato's
     Python (its hooks/setup.py) and print where its skills are and the exact command to run its tools."""
@@ -270,10 +285,8 @@ def prepare_files(market):
             continue
         say('- %s: skills in %s' % (name, os.path.join(pkg, 'skills')))
         setup = os.path.join(pkg, 'hooks', 'setup.py')
-        launchers = sorted(f for f in os.listdir(os.path.join(pkg, 'bin')) if not f.endswith('.ps1')) \
-            if os.path.isdir(os.path.join(pkg, 'bin')) else []
-        if launchers:  # the package's own launcher (bin/gelato, bin/products): it sets itself up
-            exe = os.path.join(pkg, 'bin', launchers[0])
+        exe = launcher(pkg)
+        if exe:  # the package's own launcher (scripts/gelato, scripts/products): it sets itself up
             say('  run commands with %s' % ('powershell -NoProfile -ExecutionPolicy Bypass -File "%s.ps1"' % exe
                                             if WINDOWS else '"%s"' % exe))
         elif os.path.isfile(setup):
