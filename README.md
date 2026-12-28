@@ -2,9 +2,8 @@ Copyright (c) 2026 Gelato ASA. All rights reserved. The software and materials i
 
 # Gelato Connect setup plugin
 
-A small public setup plugin for Claude Code and Codex. It only sets up the
-Gelato Connect skills. The skills themselves stay behind Gelato sign-in and are
-not in this repository.
+GelatoConnect customers can use this plugin to set up Skills in Claude Code or
+Codex. The Skills themselves require Gelato sign-in and are hosted separately.
 
 ## Install
 
