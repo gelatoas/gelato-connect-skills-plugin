@@ -1,3 +1,5 @@
+Copyright (c) 2026 Gelato ASA. All rights reserved. The software and materials in this repository are licensed only to GelatoConnect customers, for use with GelatoConnect, under the GelatoConnect Master Services Agreement, including the GelatoConnect API and Skills Terms of Use. No other licence is granted. You may not copy, modify, distribute or use them for any other purpose.
+
 # Gelato Connect setup plugin
 
 A small public setup plugin for Claude Code and Codex. It only sets up the

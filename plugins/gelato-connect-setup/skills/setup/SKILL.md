@@ -3,6 +3,8 @@ name: setup
 description: Set up, install or update the Gelato Connect skills. Use when the user asks to install, set up or update the Gelato Connect skills, or when a session-start line says "Gelato Connect skills update available".
 ---
 
+Copyright (c) 2026 Gelato ASA. All rights reserved. The software and materials in this repository are licensed only to GelatoConnect customers, for use with GelatoConnect, under the GelatoConnect Master Services Agreement, including the GelatoConnect API and Skills Terms of Use. No other licence is granted. You may not copy, modify, distribute or use them for any other purpose.
+
 # Gelato Connect setup
 
 ## When to run
