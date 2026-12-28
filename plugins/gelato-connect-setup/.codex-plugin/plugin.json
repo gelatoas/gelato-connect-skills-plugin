@@ -1,14 +1,14 @@
 {
   "name": "gelato-connect-setup",
   "version": "0.2.1",
-  "description": "Signs you in to Gelato Connect and installs or updates the Gelato Connect skills.",
+  "description": "Beta — Signs you in to Gelato Connect and installs or updates the Gelato Connect skills.",
   "author": {
     "name": "Gelato"
   },
   "skills": "./skills/",
   "interface": {
     "displayName": "Gelato Connect setup",
-    "shortDescription": "Install or update the Gelato Connect skills",
+    "shortDescription": "Beta — Install or update the Gelato Connect skills",
     "developerName": "Gelato",
     "category": "Developer Tools"
   }
