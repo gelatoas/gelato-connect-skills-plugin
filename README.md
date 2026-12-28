@@ -4,6 +4,8 @@ A small public setup plugin for Claude Code and Codex. It only sets up the
 Gelato Connect skills. The skills themselves stay behind Gelato sign-in and are
 not in this repository.
 
+> **Beta** — The GelatoConnect API and Skills are in beta. Gelato may change, limit or withdraw them, or any of their features, at any time and without notice.
+
 ## Install
 
 Claude Code:

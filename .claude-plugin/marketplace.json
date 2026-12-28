@@ -5,7 +5,7 @@
     {
       "name": "gelato-connect-setup",
       "source": "./plugins/gelato-connect-setup",
-      "description": "Signs you in to Gelato Connect and installs or updates the Gelato Connect skills."
+      "description": "Beta — Signs you in to Gelato Connect and installs or updates the Gelato Connect skills."
     }
   ]
 }
